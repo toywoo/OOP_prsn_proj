@@ -1,11 +1,7 @@
 package panels;
 
-import java.awt.Color;
 import java.awt.Font;
 import java.awt.SystemColor;
-import java.awt.event.ActionListener;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 
 import javax.swing.ImageIcon;
@@ -30,7 +26,7 @@ public class EndPanel extends JPanel {
 	}
 
 	public EndPanel(Object o) {
-		//¹öÆ°
+		//ï¿½ï¿½Æ°
 		btnNewButton = new JButton(btn);
 		btnNewButton.setName("endAccept");
 		btnNewButton.addMouseListener((MouseListener) o);
@@ -40,7 +36,7 @@ public class EndPanel extends JPanel {
 		btnNewButton.setContentAreaFilled(false);
 		add(btnNewButton);
 		
-		//Á¡¼ö ±ÛÀÚ 
+		//ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ 
 		lblNewLabel_1 = new JLabel("SCORE");	
 		lblNewLabel_1.setHorizontalAlignment(SwingConstants.CENTER);
 		lblNewLabel_1.setFont(new Font("Gill Sans Ultra Bold", Font.PLAIN, 37));
