@@ -94,13 +94,5 @@ https://www.youtube.com/watch?v=ekxUPLb1EjA&feature=youtu.be
 투명화 구현하기 : https://ondolroom.tistory.com/293
 
 
-
-
-
-
-
-
-
-
-
-
+주사위 아이콘 저작권 표시
+https://www.flaticon.com/kr/free-icon/dice_7101743?term=%EC%A3%BC%EC%82%AC%EC%9C%84&page=1&position=7&origin=search&related_id=7101743s

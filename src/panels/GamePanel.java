@@ -12,6 +12,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -29,6 +30,8 @@ import main.Main;
 import util.Util;
 
 public class GamePanel extends JPanel {
+	
+	private final int MAX_ITEM_SCORE = 300000; // 30만점을 채우면 랜덤 아이템을 획득할 수 있다.
 
 	// 쿠키 이미지 아이콘들
 	private ImageIcon cookieIc; // 기본모션
@@ -72,6 +75,9 @@ public class GamePanel extends JPanel {
 	// 체력 게이지
 	private ImageIcon lifeBar;
 
+	// 특수 아이템 게이지
+	private ImageIcon itemBar;
+
 	private ImageIcon redBg; // 피격시 붉은 화면
 
 	private ImageIcon jumpButtonIconUp;
@@ -80,8 +86,12 @@ public class GamePanel extends JPanel {
 	private ImageIcon slideIconUp;
 	private ImageIcon slideIconDown;
 
+	private ImageIcon exItemIcon;
+	private ImageIcon noExItemIcon;
+
 	Image jumpBtn;
 	Image slideBtn;
+	Image itemBtn;
 
 	// 리스트 생성
 	private List<Jelly> jellyList; // 젤리 리스트
@@ -96,13 +106,19 @@ public class GamePanel extends JPanel {
 
 	private int runPage = 0; // 한 화면 이동할때마다 체력을 깎기 위한 변수
 
-	private int runStage = 1; // 스테이지를 확인하는 변수이다. (미구현)
+	private int runStage = 1; // 스테이지를 확인하는 변수이다.
 
 	private int resultScore = 0; // 결과점수를 수집하는 변수
 
+	private int itemScore = 0; // 특수 아이템을 수집하는 변수
+
 	private int gameSpeed = 5; // 게임 속도
 
+	private int jumpScale = 8;  // 점프 계수 설정(default set: 8, range: 6 ~ 12)
+
 	private int nowField = 2000; // 발판의 높이를 저장.
+
+	private String itemInfoMsg = "";
 
 	private JButton escButton; // esc 버튼 (테스트 중)
 
@@ -308,15 +324,36 @@ public class GamePanel extends JPanel {
 		// 점수를 그린다
 		Util.drawFancyString(g2, Integer.toString(resultScore), 600, 58, 30, Color.WHITE);
 
+		// 아이템 정보를 그린다
+		if (itemInfoMsg != null) {
+			Util.drawFancyString(g2, itemInfoMsg, 150, 420, 3, Color.WHITE);
+		}
+
 		// 체력게이지를 그린다
+		// w: 540 h: 60 -> down -20% w: 432 h: 48
 		buffg.drawImage(lifeBar.getImage(), 20, 30, null);
 		buffg.setColor(Color.BLACK);
-		buffg.fillRect(84 + (int) (470 * ((double) c1.getHealth() / 1000)), 65,
-				1 + 470 - (int) (470 * ((double) c1.getHealth() / 1000)), 21);
+		buffg.fillRect(53 + (int) (376 * ((double) c1.getHealth() / 1000)), 50,
+		1 + 376 - (int) (376 * ((double) c1.getHealth() / 1000)), 14);
+		
+		// 특수아이템 게이지 그리기
+		buffg.drawImage(itemBar.getImage(), 14, 70, null);
+		buffg.setColor(Color.BLACK);
+		buffg.fillRect(75 + (int)(itemScore * 330 / MAX_ITEM_SCORE), 115,  
+			1 + 330 - (int)(itemScore * 330 / MAX_ITEM_SCORE), 14);   
 
+		// 특수아이템 버튼을 점수가 넘겼는지 확인 후 그린다
+		if (itemScore > MAX_ITEM_SCORE) {
+			itemBtn = exItemIcon.getImage();
+		}
+		else {
+			itemBtn = noExItemIcon.getImage();
+		}
 		// 버튼을 그린다
 		buffg.drawImage(jumpBtn, 0, 360, 132, 100, null);
 		buffg.drawImage(slideBtn, 650, 360, 132, 100, null);
+		buffg.drawImage(itemBtn, 320, 390, 70, 70, null);
+
 
 		if (escKeyOn) { // esc키를 누를경우 화면을 흐리게 만든다
 
@@ -495,8 +532,13 @@ public class GamePanel extends JPanel {
 	// makeMo, initImageIcon, imitMap 메서드를 이용해서 객체 생성
 	private void initObject() {
 
-		// 생명게이지 이미지아이콘
+		// 생명게이지 크기 변경 후 이미지아이콘
 		lifeBar = new ImageIcon("img/Objectimg/lifebar/lifeBar1.png");
+		Image tmpLifeBarImg = lifeBar.getImage();
+		lifeBar =  new ImageIcon(tmpLifeBarImg.getScaledInstance(432, 48, Image.SCALE_SMOOTH));
+
+		itemBar = new ImageIcon("img/Objectimg/lifebar/itemBar.png");
+
 
 		// 피격 붉은 이미지
 		redBg = new ImageIcon("img/Objectimg/lifebar/redBg.png");
@@ -509,8 +551,13 @@ public class GamePanel extends JPanel {
 		slideIconUp = new ImageIcon("img/Objectimg/lifebar/slideno.png");
 		slideIconDown = new ImageIcon("img/Objectimg/lifebar/slidedim.png");
 
+		// 특수 아이템 버튼
+		exItemIcon = new ImageIcon("img/Objectimg/lifebar/exItem.png");
+		noExItemIcon = new ImageIcon("img/Objectimg/lifebar/noItem.png");
+
 		jumpBtn = jumpButtonIconUp.getImage();
 		slideBtn = slideIconUp.getImage();
+		itemBtn = noExItemIcon.getImage();
 
 		jellyList = new ArrayList<>(); // 젤리 리스트
 
@@ -617,6 +664,32 @@ public class GamePanel extends JPanel {
 
 						}
 					}
+					if (e.getKeyCode() == KeyEvent.VK_SLASH) {
+						if (itemScore > MAX_ITEM_SCORE) {
+							Random rand = new Random();
+							int randomNum = rand.nextInt(30);
+							if (randomNum < 10) {
+								int deltaGameSpeed = rand.nextInt(0, 3) * rand.nextInt(-1, 1);
+								gameSpeed += deltaGameSpeed;
+								System.out.println("랜덤 아이템 효과 발동! gameSpeed: " + gameSpeed);
+								itemInfoMsg = "랜덤 아이템 효과 발동! 쿠키 속도 " + ((double)(gameSpeed + deltaGameSpeed)) * 100 / gameSpeed + "%";
+							}
+							else if (randomNum < 20) {
+								int newHealth = rand.nextInt(100, 999);
+								c1.setHealth(newHealth);
+								System.out.println("랜덤 아이템 효과 발동! 체력: " + newHealth);
+								itemInfoMsg = "랜덤 아이템 효과 발동! 체력 " + ((double)(newHealth)) * 100 / 1000 + "% 로 변경";
+							}
+							else if (randomNum < 30) {
+								int newJumpScale = rand.nextInt(6, 12);
+								jumpScale = newJumpScale;
+								System.out.println("랜덤 아이템 효과 발동! 점프스케일: " + newJumpScale);
+								itemInfoMsg = "랜덤 아이템 효과 발동! 점프 높이 " + ((double)(newJumpScale - 8)) * 100 / 8 + "% 로 변경";
+							}
+
+							itemScore = 0;
+						}
+					}
 				}
 			}
 
@@ -700,6 +773,7 @@ public class GamePanel extends JPanel {
 					if (fadeOn == false) { // 페이드아웃인 상태가 아닐때
 						if (mapLength > mapLengthList.get(2) * 40 + 800 && b11.getImage() != backIc4.getImage()) {
 							fadeOn = true;
+							addStageNum();
 
 							new Thread(new Runnable() {
 
@@ -731,7 +805,8 @@ public class GamePanel extends JPanel {
 								&& mapLength < mapLengthList.get(2) * 40 + 800
 								&& b11.getImage() != backIc3.getImage()) {
 							fadeOn = true;
-
+							addStageNum();
+								
 							new Thread(new Runnable() {
 
 								@Override
@@ -762,7 +837,8 @@ public class GamePanel extends JPanel {
 								&& mapLength < mapLengthList.get(1) * 40 + 800
 								&& b11.getImage() != backIc2.getImage()) {
 							fadeOn = true;
-
+							addStageNum();
+		
 							new Thread(new Runnable() {
 
 								@Override
@@ -866,6 +942,9 @@ public class GamePanel extends JPanel {
 								}
 								tempJelly.setImage(jellyEffectIc.getImage()); // 젤리의 이미지를 이펙트로 바꾼다
 								resultScore = resultScore + tempJelly.getScore(); // 총점수에 젤리 점수를 더한다
+								if (itemScore != MAX_ITEM_SCORE) { // 특수아이템 점수 수집을 위해서 젤리 점수를 더한다.
+									itemScore += tempJelly.getScore();
+								}
 
 							} else if ( // 슬라이딩 하는 캐릭터의 범위 안에 젤리가 있으면 아이템을 먹는다.
 							c1.getImage() == slideIc.getImage()
@@ -885,7 +964,9 @@ public class GamePanel extends JPanel {
 								}
 								tempJelly.setImage(jellyEffectIc.getImage()); // 젤리의 이미지를 이펙트로 바꾼다
 								resultScore = resultScore + tempJelly.getScore(); // 총점수에 젤리 점수를 더한다
-
+								if (itemScore != MAX_ITEM_SCORE) { // 특수아이템 점수 수집을 위해서 젤리 점수를 더한다.
+									itemScore += tempJelly.getScore();
+								}
 							}
 						}
 					}
@@ -996,6 +1077,11 @@ public class GamePanel extends JPanel {
 					}
 
 				}
+			}
+			// 스테이지 번호를 증가 시키고 스테이지가 넘어가면 게임속도를 1 증가시킨다.
+			private void addStageNum() {
+				runStage++;
+				gameSpeed++;
 			}
 		}).start();
 	}
@@ -1189,14 +1275,13 @@ public class GamePanel extends JPanel {
 
 				long t1 = Util.getTime(); // 현재시간을 가져온다
 				long t2;
-				int set = 8; // 점프 계수 설정(0~20) 등으로 바꿔보자
 				int jumpY = 1; // 1이상으로만 설정하면 된다.(while문 조건 때문)
 
 				while (jumpY >= 0) { // 상승 높이가 0일때까지 반복
 
 					t2 = Util.getTime() - t1; // 지금 시간에서 t1을 뺀다
 
-					jumpY = set - (int) ((t2) / 40); // jumpY 를 세팅한다.
+					jumpY = jumpScale - (int) ((t2) / 40); // jumpY 를 세팅한다.
 
 					c1.setY(c1.getY() - jumpY); // Y값을 변경한다.
 
