@@ -670,21 +670,24 @@ public class GamePanel extends JPanel {
 							int randomNum = rand.nextInt(30);
 							if (randomNum < 10) {
 								int deltaGameSpeed = rand.nextInt(0, 3) * rand.nextInt(-1, 1);
+								int befGameSpeed = gameSpeed;
 								gameSpeed += deltaGameSpeed;
 								System.out.println("랜덤 아이템 효과 발동! gameSpeed: " + gameSpeed);
-								itemInfoMsg = "랜덤 아이템 효과 발동! 쿠키 속도 " + ((double)(gameSpeed + deltaGameSpeed)) * 100 / gameSpeed + "%";
+								itemInfoMsg = String.format("랜덤 아이템 효과 발동! 쿠키 속도 %.1f%%", ((double)(gameSpeed - befGameSpeed)) * 100 / befGameSpeed);
 							}
 							else if (randomNum < 20) {
 								int newHealth = rand.nextInt(100, 999);
+								int befHealth = c1.getHealth();
 								c1.setHealth(newHealth);
 								System.out.println("랜덤 아이템 효과 발동! 체력: " + newHealth);
-								itemInfoMsg = "랜덤 아이템 효과 발동! 체력 " + ((double)(newHealth)) * 100 / 1000 + "% 로 변경";
+								itemInfoMsg = String.format("랜덤 아이템 효과 발동! 체력 %.1f%%", ((double)(newHealth - befHealth)) * 100 / befHealth);
 							}
 							else if (randomNum < 30) {
 								int newJumpScale = rand.nextInt(6, 12);
+								int befJumpScale = jumpScale;
 								jumpScale = newJumpScale;
 								System.out.println("랜덤 아이템 효과 발동! 점프스케일: " + newJumpScale);
-								itemInfoMsg = "랜덤 아이템 효과 발동! 점프 높이 " + ((double)(newJumpScale - 8)) * 100 / 8 + "% 로 변경";
+								itemInfoMsg = String.format("랜덤 아이템 효과 발동! 점프 높이 %.1f%%", ((double)(newJumpScale - befJumpScale)) * 100 / befJumpScale);
 							}
 
 							itemScore = 0;
@@ -719,7 +722,6 @@ public class GamePanel extends JPanel {
 	private void runRepaint() {
 		// 리페인트 전용 쓰레드
 		new Thread(new Runnable() {
-
 			@Override
 			public void run() {
 				while (true) {
