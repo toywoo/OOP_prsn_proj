@@ -23,14 +23,12 @@ public class AddRankerPanel extends JPanel {
     private JTextField nameField;
     private JButton addBtn;
     private JLabel warnCharLabel;
-    private boolean isOverChar;
     private EndPanel endPanel;
     
     
     public AddRankerPanel(EndPanel endPanel) {
         setLayout(null);
         this.endPanel = endPanel;
-        isOverChar = false;
         
         // 경고 라벨 설정
         warnCharLabel = new JLabel("");

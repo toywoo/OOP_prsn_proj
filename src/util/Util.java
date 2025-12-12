@@ -19,6 +19,10 @@ import javax.imageio.ImageIO;
 
 public class Util {
 
+	// 네트워킹을 위한 상수
+	public static final String IP = "127.0.0.1";
+	public static final int PORT = 27979;
+
 	// 이미지의 사이즈 가져오기
 	public static int[] getSize(String src) throws Exception {
 		File imgf = new File(src);

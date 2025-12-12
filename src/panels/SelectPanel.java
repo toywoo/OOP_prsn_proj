@@ -4,14 +4,14 @@ import java.awt.Color;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
-
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
-import ingame.CookieImg;
+import ingame.Cookie;
+import util.CookieType;
 
 public class SelectPanel extends JPanel {
 
@@ -30,6 +30,7 @@ public class SelectPanel extends JPanel {
 
 	// 시작 버튼 이미지아이콘
 	private ImageIcon start = new ImageIcon("img/select/GameStartBtn.png");
+    private ImageIcon multiStartImg = new ImageIcon("img/select/MultiGameStartBtn.png");
 	
 	// 이미지를 선택할 버튼
 	private JButton ch1;
@@ -39,13 +40,14 @@ public class SelectPanel extends JPanel {
 
 	// 시작 버튼
 	private JButton StartBtn;
+    private JButton multiStartBtn;
 	
 	// 게임에서 사용할 쿠키 이미지들을 담을 오브젝트
-	private CookieImg ci;
+	private Cookie ci;
 
 	// 쿠키 이미지를 메인에서 gamePanel로 보내기 위한 게터
-	public CookieImg getCi() {
-		return ci;
+	public CookieType getCi() {
+		return ci.getCookieType();
 	}
 
 	public SelectPanel(Object o) {
@@ -54,11 +56,21 @@ public class SelectPanel extends JPanel {
 		StartBtn = new JButton(start);
 		StartBtn.setName("StartBtn");
 		StartBtn.addMouseListener((MouseListener) o);
-		StartBtn.setBounds(254, 334, 291, 81);
+		StartBtn.setBounds(54, 350, 291, 81);
 		add(StartBtn);
 		StartBtn.setBorderPainted(false);
 		StartBtn.setContentAreaFilled(false);
 		StartBtn.setFocusPainted(false);
+
+		// 멀티플레이 버튼
+		multiStartBtn = new JButton(multiStartImg);
+		multiStartBtn.setName("multiStartBtn");
+		multiStartBtn.addMouseListener((MouseListener) o);
+		multiStartBtn.setBounds(435, 350, 291, 81);
+		add(multiStartBtn);
+		multiStartBtn.setBorderPainted(false);
+		multiStartBtn.setContentAreaFilled(false);
+		multiStartBtn.setFocusPainted(false);
 
 		// 캐릭터 ch1
 		ch1 = new JButton(ch01);
@@ -70,15 +82,10 @@ public class SelectPanel extends JPanel {
 				ch2.setIcon(ch02);
 				ch3.setIcon(ch03);
 				ch4.setIcon(ch04);
-				ci = new CookieImg(new ImageIcon("img/cookieimg/cookie1/player_origin.gif"),
-						new ImageIcon("img/cookieimg/cookie1/player_up.gif"),
-						new ImageIcon("img/cookieimg/cookie1/player_doubleup.gif"),
-						new ImageIcon("img/cookieimg/cookie1/player_jumpend.png"),
-						new ImageIcon("img/cookieimg/cookie1/player_down.gif"),
-						new ImageIcon("img/cookieimg/cookie1/player_attack.png"));
+				ci = new Cookie(CookieType.COOKIE1);
 			}
 		});
-		ch1.setBounds(90, 102, 150, 200);
+		ch1.setBounds(90, 52, 150, 200);
 		add(ch1);
 		ch1.setBorderPainted(false);
 		ch1.setContentAreaFilled(false);
@@ -94,15 +101,10 @@ public class SelectPanel extends JPanel {
 				ch2.setIcon(ch022);
 				ch3.setIcon(ch03);
 				ch4.setIcon(ch04);
-				ci = new CookieImg(new ImageIcon("img/cookieimg/cookie2/normal.gif"),
-						new ImageIcon("img/cookieimg/cookie2/jump.gif"),
-						new ImageIcon("img/cookieimg/cookie2/doublejump.gif"),
-						new ImageIcon("img/cookieimg/cookie2/fall.png"),
-						new ImageIcon("img/cookieimg/cookie2/slide.gif"),
-						new ImageIcon("img/cookieimg/cookie2/hit.gif"));
+				ci = new Cookie(CookieType.COOKIE2);
 			}
 		});
-		ch2.setBounds(238, 102, 150, 200);
+		ch2.setBounds(238, 52, 150, 200);
 		add(ch2);
 		ch2.setBorderPainted(false);
 		ch2.setContentAreaFilled(false);
@@ -118,15 +120,10 @@ public class SelectPanel extends JPanel {
 				ch2.setIcon(ch02);
 				ch3.setIcon(ch033);
 				ch4.setIcon(ch04);
-				ci = new CookieImg(new ImageIcon("img/cookieimg/cookie3/cookie.gif"),
-						new ImageIcon("img/cookieimg/cookie3/jump.png"),
-						new ImageIcon("img/cookieimg/cookie3/doublejump.gif"),
-						new ImageIcon("img/cookieimg/cookie3/fall.png"),
-						new ImageIcon("img/cookieimg/cookie3/slide.gif"),
-						new ImageIcon("img/cookieimg/cookie3/hit.png"));
+				ci = new Cookie(CookieType.COOKIE3);
 			}
 		});
-		ch3.setBounds(386, 102, 150, 200);
+		ch3.setBounds(386, 52, 150, 200);
 		add(ch3);
 		ch3.setBorderPainted(false);
 		ch3.setContentAreaFilled(false);
@@ -142,15 +139,10 @@ public class SelectPanel extends JPanel {
 				ch2.setIcon(ch02);
 				ch3.setIcon(ch03);
 				ch4.setIcon(ch044);
-				ci = new CookieImg(new ImageIcon("img/cookieimg/cookie4/kch.gif"),
-						new ImageIcon("img/cookieimg/cookie4/kjump.gif"),
-						new ImageIcon("img/cookieimg/cookie4/kjump.gif"),
-						new ImageIcon("img/cookieimg/cookie4/kjump.gif"),
-						new ImageIcon("img/cookieimg/cookie4/kslide.gif"),
-						new ImageIcon("img/cookieimg/cookie4/kch.gif"));
+				ci = new Cookie(CookieType.COOKIE4);
 			}
 		});
-		ch4.setBounds(534, 102, 150, 200);
+		ch4.setBounds(534, 52, 150, 200);
 		add(ch4);
 		ch4.setBorderPainted(false);
 		ch4.setContentAreaFilled(false);

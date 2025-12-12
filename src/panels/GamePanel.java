@@ -10,6 +10,8 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -26,20 +28,18 @@ import ingame.Field;
 import ingame.Jelly;
 import ingame.MapObjectImg;
 import ingame.Tacle;
+import lombok.Getter;
 import main.Main;
+import runner.FallRunner;
+import runner.JumpRunner;
+import runner.SyncRunner;
+import util.CookieType;
 import util.Util;
 
+@Getter
 public class GamePanel extends JPanel {
-	
+	// TODO
 	private final int MAX_ITEM_SCORE = 300000; // 30만점을 채우면 랜덤 아이템을 획득할 수 있다.
-
-	// 쿠키 이미지 아이콘들
-	private ImageIcon cookieIc; // 기본모션
-	private ImageIcon jumpIc; // 점프모션
-	private ImageIcon doubleJumpIc; // 더블점프모션
-	private ImageIcon fallIc; // 낙하모션(더블 점프 후)
-	private ImageIcon slideIc; // 슬라이드 모션
-	private ImageIcon hitIc; // 부딛히는 모션
 
 	// 배경 이미지
 	private ImageIcon backIc; // 제일 뒷 배경
@@ -83,6 +83,7 @@ public class GamePanel extends JPanel {
 	private ImageIcon jumpButtonIconUp;
 	private ImageIcon jumpButtonIconDown;
 
+	// life bar, item bar src
 	private ImageIcon slideIconUp;
 	private ImageIcon slideIconDown;
 
@@ -108,13 +109,9 @@ public class GamePanel extends JPanel {
 
 	private int runStage = 1; // 스테이지를 확인하는 변수이다.
 
-	private int resultScore = 0; // 결과점수를 수집하는 변수
-
 	private int itemScore = 0; // 특수 아이템을 수집하는 변수
 
 	private int gameSpeed = 5; // 게임 속도
-
-	private int jumpScale = 8;  // 점프 계수 설정(default set: 8, range: 6 ~ 12)
 
 	private int nowField = 2000; // 발판의 높이를 저장.
 
@@ -126,12 +123,13 @@ public class GamePanel extends JPanel {
 
 	private boolean escKeyOn = false; // 일시정지를 위한 esc키 확인
 
+	private boolean peerEscKeyOn = false;
+	
+	// private boolean gameEnded = false;
+
 	private boolean downKeyOn = false; // 다운키 눌렀는지 여부
 
 	private boolean redScreen = false; // 피격시 반짝 붉은 화면 여부
-
-	int face; // 쿠키의 정면
-	int foot; // 쿠키의 발
 
 	// 이미지 파일로 된 맵을 가져온다.
 	private int[] sizeArr; // 이미지의 넓이와 높이를 가져오는 1차원 배열
@@ -143,10 +141,13 @@ public class GamePanel extends JPanel {
 	private AlphaComposite alphaComposite; // 투명도 관련 오브젝트
 
 	Cookie c1; // 쿠키 오브젝트
+	
+	Cookie c2; // 상대방 쿠키 오브젝트
+	CookieImg oppCookieImg; // 상대방 쿠키 이미지 세트
 
 	Back b11; // 배경1-1 오브젝트
 	Back b12; // 배경1-2 오브젝트
-
+	
 	Back b21; // 배경2-1 오브젝트
 	Back b22; // 배경2-2 오브젝트
 
@@ -162,6 +163,12 @@ public class GamePanel extends JPanel {
 	JFrame superFrame;
 	CardLayout cl;
 	Main main;
+
+	// 멀티 플레이 관련
+	ObjectInputStream in;
+	ObjectOutputStream out;
+	private boolean isMultiPlay;
+
 
 	// 게임패널 생성자 (상위 프레임과 카드레이아웃, 그리고 Main인스턴스를 받는다)
 	public GamePanel(JFrame superFrame, CardLayout cl, Object o) {
@@ -184,13 +191,37 @@ public class GamePanel extends JPanel {
 	}
 
 	// 게임을 세팅한다
-	public void gameSet(CookieImg ci) {
+	public void gameSet(CookieType ci, boolean isMultiPlay) {
 
 		setFocusable(true);
 
-		initCookieImg(ci); // 쿠키이미지를 세팅
+		this.isMultiPlay = isMultiPlay;
+
+		c1 = new Cookie(ci);
 
 		initObject(); // 게임 내 지형지물 인스턴스 생성
+
+		if (isMultiPlay) {
+			try {
+				out = main.getOut();
+				in = main.getIn();
+
+				out.writeObject(ci);
+				out.flush();
+
+				CookieType oppCookieType = (CookieType) in.readObject();
+				System.out.println("상대방 캐릭터 ID: " + oppCookieType.toString());
+
+				c2 = new Cookie(oppCookieType);
+				c2.setInvincible(true);
+				// c2 초기 위치 설정 (c1과 동일하거나 약간 뒤에?)
+				c2.setX(c1.getX());
+				c2.setY(c1.getY());
+			} catch (Exception e) {
+				e.printStackTrace();
+					
+			}
+		}
 
 		initListener(); // 키리스너 추가
 
@@ -203,6 +234,9 @@ public class GamePanel extends JPanel {
 		mapMove(); // 배경 젤리 발판 장애물 작동
 
 		fall(); // 낙하 스레드 발동
+		if (isMultiPlay == true) {
+			sync(); // 동기화 스레드 발동
+		}
 
 	}
 
@@ -211,7 +245,6 @@ public class GamePanel extends JPanel {
 	protected void paintComponent(Graphics g) {
 
 		// 더블버퍼는 그림을 미리그려놓고 화면에 출력한다.
-
 		// 더블버퍼 관련
 		if (buffg == null) {
 			buffImage = createImage(this.getWidth(), this.getHeight());
@@ -291,8 +324,8 @@ public class GamePanel extends JPanel {
 			g2.setComposite(alphaComposite);
 
 			// 쿠키를 그린다
-			buffg.drawImage(c1.getImage(), c1.getX() - 110, c1.getY() - 170,
-					cookieIc.getImage().getWidth(null) * 8 / 10, cookieIc.getImage().getHeight(null) * 8 / 10, null);
+			buffg.drawImage(c1.getCookieIc().getImage(), c1.getX() - 110, c1.getY() - 170,
+					c1.getCookieIc().getImage().getWidth(null) * 8 / 10, c1.getCookieIc().getImage().getHeight(null) * 8 / 10, null);
 
 			// alpha값을 되돌린다
 			alphaComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) 255 / 255);
@@ -301,8 +334,27 @@ public class GamePanel extends JPanel {
 		} else { // 무적상태가 아닐 경우
 
 			// 쿠키를 그린다
-			buffg.drawImage(c1.getImage(), c1.getX() - 110, c1.getY() - 170,
-					cookieIc.getImage().getWidth(null) * 8 / 10, cookieIc.getImage().getHeight(null) * 8 / 10, null);
+			buffg.drawImage(c1.getNowImage(), c1.getX() - 110, c1.getY() - 170,
+					c1.getCookieIc().getImage().getWidth(null) * 8 / 10, c1.getCookieIc().getImage().getHeight(null) * 8 / 10, null);
+		}
+		
+		// 상대방 쿠키 그리기 (반투명)
+		if (c2 != null && isMultiPlay == true) {
+			float alpha = 0.6f; // 반투명
+			alphaComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha);
+			g2.setComposite(alphaComposite);
+
+			if (c2.isDownKeyOn() == true) {
+				c2.setNowImage(c2.getSlideIc().getImage());
+			} else {
+				c2.setNowImage(c2.getCookieIc().getImage());
+			}
+
+			buffg.drawImage(c2.getNowImage(), c2.getX() - 110, c2.getY() - 170,
+					c2.getNowImage().getWidth(null) * 8 / 10, c2.getNowImage().getHeight(null) * 8 / 10, null);
+			
+			alphaComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1.0f); // 원복
+			g2.setComposite(alphaComposite);
 		}
 
 		// 피격시 붉은 화면
@@ -317,12 +369,17 @@ public class GamePanel extends JPanel {
 			g2.setComposite(alphaComposite);
 		}
 
-//		buffg.setFont(new Font("Arial", Font.BOLD, 30));
-//		buffg.setColor(Color.WHITE);
-//		buffg.drawString(Integer.toString(resultScore), 700, 85);
-
 		// 점수를 그린다
-		Util.drawFancyString(g2, Integer.toString(resultScore), 600, 58, 30, Color.WHITE);
+		Util.drawFancyString(g2, Integer.toString(c1.getScore()), 600, 58, 30, Color.WHITE);
+		if (isMultiPlay == true) {
+			Util.drawFancyString(g2, Integer.toString(c2.getScore()), 600, 88, 30, Color.WHITE);
+			if (c2.isGameEnded()) {
+				Util.drawFancyString(g2, "상대 게임 종료", 600, 118, 30, Color.WHITE);
+			}
+			else {
+				Util.drawFancyString(g2, String.format("%.1f", (((double)(c2.getHealth()) / 1000) * 100)) + "%", 600, 118, 30, Color.WHITE);
+			}
+		}
 
 		// 아이템 정보를 그린다
 		if (itemInfoMsg != null) {
@@ -355,7 +412,7 @@ public class GamePanel extends JPanel {
 		buffg.drawImage(itemBtn, 320, 390, 70, 70, null);
 
 
-		if (escKeyOn) { // esc키를 누를경우 화면을 흐리게 만든다
+		if (isPaused()) { // esc키를 누를경우 화면을 흐리게 만든다
 
 			// alpha값을 반투명하게 만든다
 			alphaComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) 100 / 255);
@@ -412,17 +469,6 @@ public class GamePanel extends JPanel {
 				new ImageIcon("img/Objectimg/map4img/tacle1.png"), new ImageIcon("img/Objectimg/map4img/tacle2.png"),
 				new ImageIcon("img/Objectimg/map4img/tacle2.png"), new ImageIcon("img/Objectimg/map4img/tacle2.png"));
 
-	}
-
-	// 메인에서 받은 쿠키 이미지 아이콘들을 인스턴스화
-	private void initCookieImg(CookieImg ci) {
-		// 쿠키 이미지 아이콘들
-		cookieIc = ci.getCookieIc(); // 기본모션
-		jumpIc = ci.getJumpIc(); // 점프모션
-		doubleJumpIc = ci.getDoubleJumpIc(); // 더블점프모션
-		fallIc = ci.getFallIc(); // 낙하모션(더블 점프 후)
-		slideIc = ci.getSlideIc(); // 슬라이드 모션
-		hitIc = ci.getHitIc(); // 부딛히는 모션
 	}
 
 	// 젤리 발판 장애물 등을 인스턴스화
@@ -599,14 +645,11 @@ public class GamePanel extends JPanel {
 		backIc4 = mo4.getBackIc();
 		secondBackIc4 = mo4.getSecondBackIc();
 
-		// 쿠키 인스턴스 생성 / 기본 자료는 클래스안에 내장 되어 있기 때문에 이미지만 넣었다.
-		c1 = new Cookie(cookieIc.getImage());
-
 		// 쿠키의 정면 위치 / 쿠키의 x값과 높이를 더한 값
-		face = c1.getX() + c1.getWidth();
+		c1.setFace(c1.getX() + c1.getWidth());
 
 		// 쿠키의 발밑 위치 / 쿠키의 y값과 높이를 더한 값
-		foot = c1.getY() + c1.getHeight();
+		c1.setFoot(c1.getY() + c1.getHeight());
 
 		// 배경1-1 인스턴스 생성
 		b11 = new Back(backIc.getImage(), 0, 0, backIc.getImage().getWidth(null), backIc.getImage().getHeight(null));
@@ -654,13 +697,13 @@ public class GamePanel extends JPanel {
 					}
 					if (e.getKeyCode() == KeyEvent.VK_DOWN) { // 다운키를 눌렀을 때
 						slideBtn = slideIconDown.getImage();
-						downKeyOn = true; // downKeyOn 변수를 true로
+						c1.setDownKeyOn(true); // downKeyOn 변수를 true로
 
-						if (c1.getImage() != slideIc.getImage() // 쿠키이미지가 슬라이드 이미지가 아니고
+						if (c1.getNowImage() != c1.getSlideIc().getImage() // 쿠키이미지가 슬라이드 이미지가 아니고
 								&& !c1.isJump() // 점프 중이 아니며
 								&& !c1.isFall()) { // 낙하 중도 아닐 때
 
-							c1.setImage(slideIc.getImage()); // 이미지를 슬라이드이미지로 변경
+							c1.setNowImage(c1.getSlideIc().getImage()); // 이미지를 슬라이드이미지로 변경
 
 						}
 					}
@@ -669,11 +712,16 @@ public class GamePanel extends JPanel {
 							Random rand = new Random();
 							int randomNum = rand.nextInt(30);
 							if (randomNum < 10) {
-								int deltaGameSpeed = rand.nextInt(0, 3) * rand.nextInt(-1, 1);
-								int befGameSpeed = gameSpeed;
-								gameSpeed += deltaGameSpeed;
-								System.out.println("랜덤 아이템 효과 발동! gameSpeed: " + gameSpeed);
-								itemInfoMsg = String.format("랜덤 아이템 효과 발동! 쿠키 속도 %.1f%%", ((double)(gameSpeed - befGameSpeed)) * 100 / befGameSpeed);
+								int deltaGameSpeed = rand.nextInt(0, 3) * rand.nextInt(-1, 2); // -1, 0, 1
+								
+								// 싱글플레이일 때, 멀티플레이에서 동기화 문제가 일어나서 적용 안 함
+								if (!isMultiPlay) { 
+									// 호스트는 즉시 반영
+									int befGameSpeed = gameSpeed;
+									gameSpeed += deltaGameSpeed;
+									System.out.println("랜덤 아이템 효과 발동! gameSpeed: " + gameSpeed);
+									itemInfoMsg = String.format("랜덤 아이템 효과 발동! 쿠키 속도 %.1f%%", ((double)(gameSpeed - befGameSpeed)) * 100 / befGameSpeed);
+								}
 							}
 							else if (randomNum < 20) {
 								int newHealth = rand.nextInt(100, 999);
@@ -684,8 +732,8 @@ public class GamePanel extends JPanel {
 							}
 							else if (randomNum < 30) {
 								int newJumpScale = rand.nextInt(6, 12);
-								int befJumpScale = jumpScale;
-								jumpScale = newJumpScale;
+								int befJumpScale = c1.getJumpScale();
+								c1.setJumpScale(newJumpScale);
 								System.out.println("랜덤 아이템 효과 발동! 점프스케일: " + newJumpScale);
 								itemInfoMsg = String.format("랜덤 아이템 효과 발동! 점프 높이 %.1f%%", ((double)(newJumpScale - befJumpScale)) * 100 / befJumpScale);
 							}
@@ -698,16 +746,16 @@ public class GamePanel extends JPanel {
 
 			@Override
 			public void keyReleased(KeyEvent e) {
-
+				// TODO oppCookie 별도로 downKeyOn일 때의 그림을 바꾸는 기능 만들어야 함
 				if (e.getKeyCode() == KeyEvent.VK_DOWN) { // 다운키를 뗐을 때
 					slideBtn = slideIconUp.getImage();
-					downKeyOn = false; // downKeyOn 변수를 false로
+					c1.setDownKeyOn(false); // downKeyOn 변수를 false로
 
-					if (c1.getImage() != cookieIc.getImage() // 쿠키이미지가 기본이미지가 아니고
+					if (c1.getNowImage() != c1.getCookieIc().getImage() // 쿠키이미지가 기본이미지가 아니고
 							&& !c1.isJump() // 점프 중이 아니며
 							&& !c1.isFall()) { // 낙하 중도 아닐 때
 
-						c1.setImage(cookieIc.getImage()); // 이미지를 기본이미지로 변경
+						c1.setNowImage(c1.getCookieIc().getImage()); // 이미지를 기본이미지로 변경
 					}
 				}
 
@@ -727,8 +775,8 @@ public class GamePanel extends JPanel {
 				while (true) {
 					repaint();
 
-					if (escKeyOn) { // esc 키를 누를경우 리페인트를 멈춘다
-						while (escKeyOn) {
+					if (isPaused()) { // esc 키를 누를경우 리페인트를 멈춘다
+						while (isPaused()) {
 							try {
 								Thread.sleep(10);
 							} catch (Exception e) {
@@ -762,13 +810,19 @@ public class GamePanel extends JPanel {
 
 					runPage += gameSpeed; // 화면이 이동하면 runPage에 이동한 만큼 저장된다.
 
-					foot = c1.getY() + c1.getHeight(); // 캐릭터 발 위치 재스캔
-					if (foot > 1999 || c1.getHealth() < 1) {
-						main.getEndPanel().setResultScore(resultScore);
+						c1.setFoot(c1.getY() + c1.getHeight()); // 캐릭터 발 위치 재스캔
+					if (c1.getFoot() > 1999 || c1.getHealth() < 1) {
+						c1.setGameEnded(true);
+						main.getEndPanel().setResultScore(c1.getScore());
 						cl.show(superFrame.getContentPane(), "end");
 						main.setGamePanel(new GamePanel(superFrame, cl, main));
 						superFrame.requestFocus();
 						escKeyOn = true;
+					}
+
+					if (isMultiPlay && c2 != null && c2.isGameEnded()) {
+						c2.setY(c2.getY() + 10);
+						c2.setFoot(c2.getY() + c2.getHeight());
 					}
 
 					// 배경 이미지 변경
@@ -925,14 +979,14 @@ public class GamePanel extends JPanel {
 								tempJelly.setAlpha(tempJelly.getAlpha() - 5);
 							}
 
-							foot = c1.getY() + c1.getHeight(); // 캐릭터 발 위치 재스캔
+							c1.setFoot(c1.getY() + c1.getHeight()); // 캐릭터 발 위치 재스캔
 
 							if ( // 캐릭터의 범위 안에 젤리가 있으면 아이템을 먹는다.
-							c1.getImage() != slideIc.getImage()
+							c1.getNowImage() != c1.getSlideIc().getImage()
 									&& tempJelly.getX() + tempJelly.getWidth() * 20 / 100 >= c1.getX()
-									&& tempJelly.getX() + tempJelly.getWidth() * 80 / 100 <= face
+									&& tempJelly.getX() + tempJelly.getWidth() * 80 / 100 <= c1.getFace()
 									&& tempJelly.getY() + tempJelly.getWidth() * 20 / 100 >= c1.getY()
-									&& tempJelly.getY() + tempJelly.getWidth() * 80 / 100 <= foot
+									&& tempJelly.getY() + tempJelly.getWidth() * 80 / 100 <= c1.getFoot()
 									&& tempJelly.getImage() != jellyEffectIc.getImage()) {
 
 								if (tempJelly.getImage() == jellyHPIc.getImage()) {
@@ -943,18 +997,18 @@ public class GamePanel extends JPanel {
 									}
 								}
 								tempJelly.setImage(jellyEffectIc.getImage()); // 젤리의 이미지를 이펙트로 바꾼다
-								resultScore = resultScore + tempJelly.getScore(); // 총점수에 젤리 점수를 더한다
+								c1.setScore(c1.getScore() + tempJelly.getScore()); // 총점수에 젤리 점수를 더한다
 								if (itemScore != MAX_ITEM_SCORE) { // 특수아이템 점수 수집을 위해서 젤리 점수를 더한다.
 									itemScore += tempJelly.getScore();
 								}
 
 							} else if ( // 슬라이딩 하는 캐릭터의 범위 안에 젤리가 있으면 아이템을 먹는다.
-							c1.getImage() == slideIc.getImage()
+							c1.getNowImage() == c1.getSlideIc().getImage()
 									&& tempJelly.getX() + tempJelly.getWidth() * 20 / 100 >= c1.getX()
-									&& tempJelly.getX() + tempJelly.getWidth() * 80 / 100 <= face
+									&& tempJelly.getX() + tempJelly.getWidth() * 80 / 100 <= c1.getFace()
 									&& tempJelly.getY() + tempJelly.getWidth() * 20 / 100 >= c1.getY()
 											+ c1.getHeight() * 1 / 3
-									&& tempJelly.getY() + tempJelly.getWidth() * 80 / 100 <= foot
+									&& tempJelly.getY() + tempJelly.getWidth() * 80 / 100 <= c1.getFoot()
 									&& tempJelly.getImage() != jellyEffectIc.getImage()) {
 
 								if (tempJelly.getImage() == jellyHPIc.getImage()) {
@@ -965,7 +1019,7 @@ public class GamePanel extends JPanel {
 									}
 								}
 								tempJelly.setImage(jellyEffectIc.getImage()); // 젤리의 이미지를 이펙트로 바꾼다
-								resultScore = resultScore + tempJelly.getScore(); // 총점수에 젤리 점수를 더한다
+								c1.setScore(c1.getScore() + tempJelly.getScore()); // 총점수에 젤리 점수를 더한다
 								if (itemScore != MAX_ITEM_SCORE) { // 특수아이템 점수 수집을 위해서 젤리 점수를 더한다.
 									itemScore += tempJelly.getScore();
 								}
@@ -986,41 +1040,41 @@ public class GamePanel extends JPanel {
 
 							tempTacle.setX(tempTacle.getX() - gameSpeed); // 위 조건에 해당이 안되면 x좌표를 줄이자
 
-							face = c1.getX() + c1.getWidth(); // 캐릭터 정면 위치 재스캔
-							foot = c1.getY() + c1.getHeight(); // 캐릭터 발 위치 재스캔
+							c1.setFace(c1.getX() + c1.getWidth()); // 캐릭터 정면 위치 재스캔
+							c1.setFoot(c1.getY() + c1.getHeight()); // 캐릭터 발 위치 재스캔
 
 							if ( // 무적상태가 아니고 슬라이드 중이 아니며 캐릭터의 범위 안에 장애물이 있으면 부딛힌다
-							!c1.isInvincible() && c1.getImage() != slideIc.getImage()
+							!c1.isInvincible() && c1.getNowImage() != c1.getSlideIc().getImage()
 									&& tempTacle.getX() + tempTacle.getWidth() / 2 >= c1.getX()
-									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= face
+									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= c1.getFace()
 									&& tempTacle.getY() + tempTacle.getHeight() / 2 >= c1.getY()
-									&& tempTacle.getY() + tempTacle.getHeight() / 2 <= foot) {
+									&& tempTacle.getY() + tempTacle.getHeight() / 2 <= c1.getFoot()) {
 
 								hit(); // 피격 + 무적 쓰레드 메서드
 
 							} else if ( // 슬라이딩 아닐시 공중장애물
-							!c1.isInvincible() && c1.getImage() != slideIc.getImage()
+							!c1.isInvincible() && c1.getNowImage() != c1.getSlideIc().getImage()
 									&& tempTacle.getX() + tempTacle.getWidth() / 2 >= c1.getX()
-									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= face
+									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= c1.getFace()
 									&& tempTacle.getY() <= c1.getY()
 									&& tempTacle.getY() + tempTacle.getHeight() * 95 / 100 > c1.getY()) {
 
 								hit(); // 피격 + 무적 쓰레드 메서드
 
 							} else if ( // 무적상태가 아니고 슬라이드 중이며 캐릭터의 범위 안에 장애물이 있으면 부딛힌다
-							!c1.isInvincible() && c1.getImage() == slideIc.getImage()
+							!c1.isInvincible() && c1.getNowImage() == c1.getSlideIc().getImage()
 									&& tempTacle.getX() + tempTacle.getWidth() / 2 >= c1.getX()
-									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= face
+									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= c1.getFace()
 									&& tempTacle.getY() + tempTacle.getHeight() / 2 >= c1.getY()
 											+ c1.getHeight() * 2 / 3
-									&& tempTacle.getY() + tempTacle.getHeight() / 2 <= foot) {
+									&& tempTacle.getY() + tempTacle.getHeight() / 2 <= c1.getFoot()) {
 
 								hit(); // 피격 + 무적 쓰레드 메서드
 
 							} else if ( // 슬라이딩시 공중장애물
-							!c1.isInvincible() && c1.getImage() == slideIc.getImage()
+							!c1.isInvincible() && c1.getNowImage() == c1.getSlideIc().getImage()
 									&& tempTacle.getX() + tempTacle.getWidth() / 2 >= c1.getX()
-									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= face
+									&& tempTacle.getX() + tempTacle.getWidth() / 2 <= c1.getFace()
 									&& tempTacle.getY() < c1.getY() && tempTacle.getY()
 											+ tempTacle.getHeight() * 95 / 100 > c1.getY() + c1.getHeight() * 2 / 3) {
 
@@ -1044,15 +1098,15 @@ public class GamePanel extends JPanel {
 
 						int tempX = fieldList.get(i).getX(); // 발판의 x값
 
-						if (tempX > c1.getX() - 60 && tempX <= face) { // 발판이 캐릭 범위 안이라면
+						if (tempX > c1.getX() - 60 && tempX <= c1.getFace()) { // 발판이 캐릭 범위 안이라면
 
 							tempField = fieldList.get(i).getY(); // 발판의 y값을 tempField에 저장한다
 
-							foot = c1.getY() + c1.getHeight(); // 캐릭터 발 위치 재스캔
+							c1.setFoot(c1.getY() + c1.getHeight()); // 캐릭터 발 위치 재스캔
 
 							// 발판위치가 tempNowField보다 높고, 발바닥 보다 아래 있다면
 							// 즉, 캐릭터 발 아래에 제일 높이 있는 발판이라면 tempNowField에 저장한다.
-							if (tempField < tempNowField && tempField >= foot) {
+							if (tempField < tempNowField && tempField >= c1.getFoot()) {
 
 								tempNowField = tempField;
 
@@ -1062,8 +1116,8 @@ public class GamePanel extends JPanel {
 
 					nowField = tempNowField; // 결과를 nowField에 업데이트 한다.
 
-					if (escKeyOn) { // esc키를 누르면 게임이 멈춘다
-						while (escKeyOn) {
+					if (isPaused()) { // esc키를 누르면 게임이 멈춘다
+						while (isPaused()) {
 							try {
 								Thread.sleep(10);
 							} catch (InterruptedException e) {
@@ -1103,7 +1157,7 @@ public class GamePanel extends JPanel {
 
 				c1.setHealth(c1.getHealth() - 100); // 쿠키의 체력을 100 깎는다
 
-				c1.setImage(hitIc.getImage()); // 쿠키를 부딛힌 모션으로 변경
+				c1.setNowImage(c1.getHitIc().getImage()); // 쿠키를 부딛힌 모션으로 변경
 
 				c1.setAlpha(80); // 쿠키의 투명도를 80으로 변경
 
@@ -1121,9 +1175,9 @@ public class GamePanel extends JPanel {
 					e.printStackTrace();
 				}
 
-				if (c1.getImage() == hitIc.getImage()) { // 0.5초 동안 이미지가 바뀌지 않았다면 기본이미지로 변경
+				if (c1.getNowImage() == c1.getHitIc().getImage()) { // 0.5초 동안 이미지가 바뀌지 않았다면 기본이미지로 변경
 
-					c1.setImage(cookieIc.getImage());
+					c1.setNowImage(c1.getCookieIc().getImage());
 
 				}
 
@@ -1155,169 +1209,23 @@ public class GamePanel extends JPanel {
 
 	// 낙하 메서드
 	private void fall() {
-		new Thread(new Runnable() {
-
-			@Override
-			public void run() {
-				while (true) {
-
-					foot = c1.getY() + c1.getHeight(); // 캐릭터 발 위치 재스캔
-
-					// 발바닥이 발판보다 위에 있으면 작동
-					if (!escKeyOn // 일시중지가 발동 안됐을 때
-							&& foot < nowField // 공중에 있으며
-							&& !c1.isJump() // 점프 중이 아니며
-							&& !c1.isFall()) { // 떨어지는 중이 아닐 때
-
-						c1.setFall(true); // 떨어지는 중으로 전환
-						System.out.println("낙하");
-
-						if (c1.getCountJump() == 2) { // 더블점프가 끝났을 경우 낙하 이미지로 변경
-							c1.setImage(fallIc.getImage());
-						}
-
-						long t1 = Util.getTime(); // 현재시간을 가져온다
-						long t2;
-						int set = 1; // 처음 낙하량 (0~10) 까지 테스트해보자
-
-						while (foot < nowField) { // 발이 발판에 닿기 전까지 반복
-
-							t2 = Util.getTime() - t1; // 지금 시간에서 t1을 뺀다
-
-							int fallY = set + (int) ((t2) / 40); // 낙하량을 늘린다.
-
-							foot = c1.getY() + c1.getHeight(); // 캐릭터 발 위치 재스캔
-
-							if (foot + fallY >= nowField) { // 발바닥+낙하량 위치가 발판보다 낮다면 낙하량을 조정한다.
-								fallY = nowField - foot;
-							}
-
-							c1.setY(c1.getY() + fallY); // Y좌표에 낙하량을 더한다
-
-							if (c1.isJump()) { // 떨어지다가 점프를 하면 낙하중지
-								break;
-							}
-
-							if (escKeyOn) {
-								long tempT1 = Util.getTime();
-								long tempT2 = 0;
-								while (escKeyOn) {
-									try {
-										Thread.sleep(10);
-									} catch (InterruptedException e) {
-										e.printStackTrace();
-									}
-								}
-								tempT2 = Util.getTime() - tempT1;
-								t1 = t1 + tempT2;
-							}
-
-							try {
-								Thread.sleep(10);
-							} catch (InterruptedException e) {
-								e.printStackTrace();
-							}
-
-						}
-						c1.setFall(false);
-
-						if (downKeyOn // 다운키를 누른상태고
-								&& !c1.isJump() // 점프 상태가 아니고
-								&& !c1.isFall() // 낙하 상태가 아니고
-								&& c1.getImage() != slideIc.getImage()) { // 쿠키 이미지가 슬라이드 이미지가 아닐 경우
-
-							c1.setImage(slideIc.getImage()); // 쿠키 이미지를 슬라이드로 변경
-
-						} else if (!downKeyOn // 다운키를 누른상태가 아니고
-								&& !c1.isJump() // 점프 상태가 아니고
-								&& !c1.isFall() // 낙하 상태가 아니고
-								&& c1.getImage() != cookieIc.getImage()) { // 쿠키 이미지가 기본 이미지가 아닐 경우
-
-							c1.setImage(cookieIc.getImage());
-						}
-
-						if (!c1.isJump()) { // 발이 땅에 닿고 점프 중이 아닐 때 더블점프 카운트를 0으로 변경
-							c1.setCountJump(0);
-						}
-					}
-					try {
-						Thread.sleep(10);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-					}
-				}
-			}
-		}).start();
+		new Thread(new FallRunner(c1, this)).start();
+		if (isMultiPlay == true) {
+			new Thread(new FallRunner(c2, this)).start();
+		}
 	}
 
 	// 점프 메서드
 	private void jump() {
-		new Thread(new Runnable() {
+		new Thread(new JumpRunner(c1, this)).start();
+		// if (isMultiPlay == true) {
+		// 	new Thread(new JumpRunner(c2, this)).start();
+		// }
+	}
 
-			@Override
-			public void run() {
-
-				c1.setCountJump(c1.getCountJump() + 1); // 점프 횟수 증가
-
-				int nowJump = c1.getCountJump(); // 이번점프가 점프인지 더블점프인지 저장
-
-				c1.setJump(true); // 점프중으로 변경
-
-				if (c1.getCountJump() == 1) { // 점프 횟수가 1이라면
-
-					System.out.println("점프");
-					c1.setImage(jumpIc.getImage());
-
-				} else if (c1.getCountJump() == 2) { // 점프 횟수가 2라면
-
-					System.out.println("더블점프");
-					c1.setImage(doubleJumpIc.getImage());
-
-				}
-
-				long t1 = Util.getTime(); // 현재시간을 가져온다
-				long t2;
-				int jumpY = 1; // 1이상으로만 설정하면 된다.(while문 조건 때문)
-
-				while (jumpY >= 0) { // 상승 높이가 0일때까지 반복
-
-					t2 = Util.getTime() - t1; // 지금 시간에서 t1을 뺀다
-
-					jumpY = jumpScale - (int) ((t2) / 40); // jumpY 를 세팅한다.
-
-					c1.setY(c1.getY() - jumpY); // Y값을 변경한다.
-
-					if (nowJump != c1.getCountJump()) { // 점프가 한번 더되면 첫번째 점프는 멈춘다.
-						break;
-					}
-
-					if (escKeyOn) {
-						long tempT1 = Util.getTime();
-						long tempT2 = 0;
-						while (escKeyOn) {
-							try {
-								Thread.sleep(10);
-							} catch (InterruptedException e) {
-								e.printStackTrace();
-							}
-						}
-						tempT2 = Util.getTime() - tempT1;
-						t1 = t1 + tempT2;
-					}
-
-					try {
-						Thread.sleep(10);
-					} catch (InterruptedException e) {
-						e.printStackTrace();
-					}
-				}
-
-				if (nowJump == c1.getCountJump()) { // 점프가 진짜 끝났을 때를 확인
-					c1.setJump(false); // 점프상태를 false로 변경
-				}
-
-			}
-		}).start();
+	// 상대 데이터 동기화 메서드
+	private void sync() {
+		new Thread(new SyncRunner(out, in, c1, c2, this)).start();
 	}
 
 	private void backFadeOut() {
@@ -1343,4 +1251,28 @@ public class GamePanel extends JPanel {
 		}
 	}
 
+	public void setEscKeyOn(boolean escKeyOn) {
+		this.escKeyOn = escKeyOn;
+	}
+
+	
+	public void setPeerEscKeyOn(boolean peerEscKeyOn) {
+		this.peerEscKeyOn = peerEscKeyOn;
+	}
+	
+	
+	public boolean isPaused() {
+		return escKeyOn || peerEscKeyOn;
+	}
+
+	public void setGameSpeed(int gameSpeed) {
+		this.gameSpeed = gameSpeed;
+	}
+	public void addGameSpeed(int delta) {
+		this.gameSpeed += delta;
+	}
+
+	public int getGameSpeed() {
+		return this.gameSpeed;
+	}
 }
