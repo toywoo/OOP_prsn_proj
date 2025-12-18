@@ -12,13 +12,15 @@ public class CookieSyncData implements Serializable {
     private int y;
     private int jumpScale;
     private int score;
-    private int gameSpeed;
     private int lifeScore;
 
     private boolean isFall;
     private boolean fadeOn;
     private boolean escKeyOn;
     private boolean downKeyOn;
+
+    private boolean jump;
+    private int countJump;
 
     public CookieSyncData(Cookie target, GamePanel gamePanel) {
         this.x = target.getX();
@@ -37,6 +39,8 @@ public class CookieSyncData implements Serializable {
         this.fadeOn = gamePanel.isFadeOn();
         this.escKeyOn = gamePanel.isEscKeyOn() && !target.isGameEnded();
         this.downKeyOn = target.isDownKeyOn();
+
+        this.jump = target.isJump();
+        this.countJump = target.getCountJump();
     }
-    
 }

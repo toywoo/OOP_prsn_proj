@@ -4,9 +4,6 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.ObjectOutputStream;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -15,6 +12,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 
 import ingame.Ranker;
+import util.RankerFilePath;
 
 public class AddRankerPanel extends JPanel {
     
@@ -63,18 +61,6 @@ public class AddRankerPanel extends JPanel {
         
     }
 
-    void saveRankers() {
-        try (FileOutputStream fos = new FileOutputStream("resource/rankers.dat");
-             ObjectOutputStream oos = new ObjectOutputStream(fos)) {
-            for (Ranker ranker : endPanel.rankers) {
-                oos.writeObject(ranker);
-            }
-        } catch (IOException e) {
-            System.out.println("리더보드 파일을 열 수 없습니다.");
-            e.printStackTrace();
-        }
-    }
-
     private final class addBtnMouseListener implements MouseListener {
         @Override
         public void mouseClicked(MouseEvent e) {
@@ -85,13 +71,17 @@ public class AddRankerPanel extends JPanel {
                 warnCharLabel.setText("등록할 별명을 입력해주세요.");
                 warnCharLabel.setForeground(Color.BLACK);
                 System.out.println("등록 과정 시작");
-                Ranker newRanker = new Ranker(nameField.getText(), endPanel.getResultScore());
-                System.out.println("newRanker.getName() : " +newRanker.getName() + " newRanker.getScore() : " +newRanker.getScore());
-                endPanel.rankers.add(newRanker);
-                endPanel.rankers.sort((r1, r2) -> r2.getScore() - r1.getScore());
-                endPanel.rankers.remove(10);
-                endPanel.getLeaderBoardPanel().updateRankPanel();
-                saveRankers();
+                if (endPanel.isMultiPlay()) {
+                    endPanel.getRankerRepository().postRankerToServer(new Ranker(nameField.getText(), endPanel.getResultScore()));
+                    endPanel.getLeaderBoardPanel().updateRankPanel();
+                }
+                else {
+                    Ranker newRanker = new Ranker(nameField.getText(), endPanel.getResultScore());
+                    System.out.println("newRanker.getName() : " +newRanker.getName() + " newRanker.getScore() : " +newRanker.getScore());
+                    endPanel.getRankerRepository().addRanker(newRanker);
+                    endPanel.getLeaderBoardPanel().updateRankPanel();
+                    endPanel.getRankerRepository().saveFileRankers(RankerFilePath.CLIENT_RANKER_PATH);
+                }
                 System.out.println("등록 과정 완료");
                 warnCharLabel.setText("등록이 완료되었습니다.");
                 warnCharLabel.setForeground(new Color(39, 174, 96));

@@ -38,7 +38,6 @@ import util.Util;
 
 @Getter
 public class GamePanel extends JPanel {
-	// TODO
 	private final int MAX_ITEM_SCORE = 300000; // 30만점을 채우면 랜덤 아이템을 획득할 수 있다.
 
 	// 배경 이미지
@@ -344,9 +343,9 @@ public class GamePanel extends JPanel {
 			alphaComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha);
 			g2.setComposite(alphaComposite);
 
-			if (c2.isDownKeyOn() == true) {
+			if (c2.isDownKeyOn() == true && !c2.isJump() && !c2.isFall()) {
 				c2.setNowImage(c2.getSlideIc().getImage());
-			} else {
+			} else if (!c2.isJump() && !c2.isFall()) {
 				c2.setNowImage(c2.getCookieIc().getImage());
 			}
 
@@ -374,7 +373,7 @@ public class GamePanel extends JPanel {
 		if (isMultiPlay == true) {
 			Util.drawFancyString(g2, Integer.toString(c2.getScore()), 600, 88, 30, Color.WHITE);
 			if (c2.isGameEnded()) {
-				Util.drawFancyString(g2, "상대 게임 종료", 600, 118, 30, Color.WHITE);
+				Util.drawFancyString(g2, "상대 패배", 600, 118, 30, Color.WHITE);
 			}
 			else {
 				Util.drawFancyString(g2, String.format("%.1f", (((double)(c2.getHealth()) / 1000) * 100)) + "%", 600, 118, 30, Color.WHITE);
@@ -710,17 +709,19 @@ public class GamePanel extends JPanel {
 					if (e.getKeyCode() == KeyEvent.VK_SLASH) {
 						if (itemScore > MAX_ITEM_SCORE) {
 							Random rand = new Random();
-							int randomNum = rand.nextInt(30);
+							int randomNum = rand.nextInt(50);
 							if (randomNum < 10) {
-								int deltaGameSpeed = rand.nextInt(0, 3) * rand.nextInt(-1, 2); // -1, 0, 1
-								
 								// 싱글플레이일 때, 멀티플레이에서 동기화 문제가 일어나서 적용 안 함
 								if (!isMultiPlay) { 
-									// 호스트는 즉시 반영
 									int befGameSpeed = gameSpeed;
-									gameSpeed += deltaGameSpeed;
+									int newGameSpeed = rand.nextInt(3, 12);
+									gameSpeed = newGameSpeed;
 									System.out.println("랜덤 아이템 효과 발동! gameSpeed: " + gameSpeed);
-									itemInfoMsg = String.format("랜덤 아이템 효과 발동! 쿠키 속도 %.1f%%", ((double)(gameSpeed - befGameSpeed)) * 100 / befGameSpeed);
+									itemInfoMsg = String.format("랜덤 아이템 효과 발동! 쿠키 속도 %.1f%%", ((double)(newGameSpeed - befGameSpeed)) * 100 / befGameSpeed);
+								}
+								else {
+									System.out.println("멀티 플레이에 따른 속도 랜덤 아이템 효과 발동 실패!!");
+									itemInfoMsg = String.format("랜덤 아이템 효과 발동 실패!!");
 								}
 							}
 							else if (randomNum < 20) {
@@ -736,6 +737,10 @@ public class GamePanel extends JPanel {
 								c1.setJumpScale(newJumpScale);
 								System.out.println("랜덤 아이템 효과 발동! 점프스케일: " + newJumpScale);
 								itemInfoMsg = String.format("랜덤 아이템 효과 발동! 점프 높이 %.1f%%", ((double)(newJumpScale - befJumpScale)) * 100 / befJumpScale);
+							} 
+							else {
+								System.out.println("랜덤 아이템 효과 발동 실패!!");
+								itemInfoMsg = String.format("랜덤 아이템 효과 발동 실패!!");
 							}
 
 							itemScore = 0;
@@ -746,7 +751,6 @@ public class GamePanel extends JPanel {
 
 			@Override
 			public void keyReleased(KeyEvent e) {
-				// TODO oppCookie 별도로 downKeyOn일 때의 그림을 바꾸는 기능 만들어야 함
 				if (e.getKeyCode() == KeyEvent.VK_DOWN) { // 다운키를 뗐을 때
 					slideBtn = slideIconUp.getImage();
 					c1.setDownKeyOn(false); // downKeyOn 변수를 false로
@@ -813,7 +817,7 @@ public class GamePanel extends JPanel {
 						c1.setFoot(c1.getY() + c1.getHeight()); // 캐릭터 발 위치 재스캔
 					if (c1.getFoot() > 1999 || c1.getHealth() < 1) {
 						c1.setGameEnded(true);
-						main.getEndPanel().setResultScore(c1.getScore());
+						main.getEndPanel().setResultScore(c1.getScore(), isMultiPlay);
 						cl.show(superFrame.getContentPane(), "end");
 						main.setGamePanel(new GamePanel(superFrame, cl, main));
 						superFrame.requestFocus();
@@ -1218,9 +1222,6 @@ public class GamePanel extends JPanel {
 	// 점프 메서드
 	private void jump() {
 		new Thread(new JumpRunner(c1, this)).start();
-		// if (isMultiPlay == true) {
-		// 	new Thread(new JumpRunner(c2, this)).start();
-		// }
 	}
 
 	// 상대 데이터 동기화 메서드

@@ -9,16 +9,17 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import ingame.Ranker;
+import util.RankerRepository;
 
 public class LeaderBoardPanel extends JPanel {
     
     private ImageIcon leaderBoardIc;
     private JLabel leaderBoardLable;
-    private EndPanel endPanel;
+    private RankerRepository rankerRepository;
     private JPanel rankPanel;
     
-    public LeaderBoardPanel(EndPanel endPanel) {
-        this.endPanel = endPanel;
+    public LeaderBoardPanel(RankerRepository rankerRepository) {
+        this.rankerRepository = rankerRepository;
 
         leaderBoardIc = new ImageIcon("img/leaderboard/trophy.png");
 
@@ -37,8 +38,9 @@ public class LeaderBoardPanel extends JPanel {
     }
     
     public void updateRankPanel() {
+
         rankPanel.removeAll();
-        for (Ranker ranker : endPanel.rankers) {
+        for (Ranker ranker : rankerRepository.getRankers()) {
             JLabel rankerLabel = new JLabel();
             if (ranker != null) {
                 rankerLabel.setText(ranker.getName() + " " + ranker.getScore());

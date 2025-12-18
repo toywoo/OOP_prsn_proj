@@ -127,8 +127,11 @@ public class Main extends listenAdapter {
 	boolean isConnectMatch() {
 		try {
             this.socket = new Socket(Util.IP, Util.PORT);
-            this.in = new ObjectInputStream(socket.getInputStream());
             this.out = new ObjectOutputStream(socket.getOutputStream());
+            this.out.flush();
+            this.in = new ObjectInputStream(socket.getInputStream());
+            
+            this.out.writeObject("MATCH"); // 서버의 readObject 대기를 풀기 위한 더미 데이터 전송
             this.out.flush();
 
             // 서버로부터 첫 번째 지시를 기다림

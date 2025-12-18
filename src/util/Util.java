@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
-import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
@@ -22,6 +21,7 @@ public class Util {
 	// 네트워킹을 위한 상수
 	public static final String IP = "127.0.0.1";
 	public static final int PORT = 27979;
+	public static final String RANKERS_MSG = "RANKERS";
 
 	// 이미지의 사이즈 가져오기
 	public static int[] getSize(String src) throws Exception {
@@ -63,7 +63,7 @@ public class Util {
 		  AffineTransform transform = g.getTransform();
 		  FontMetrics fm = g.getFontMetrics(f);
 		  Shape outline = tl.getOutline(null);
-		  Rectangle bound = outline.getBounds();
+		//   Rectangle bound = outline.getBounds();
 		  transform.translate(x, y+fm.getAscent());
 		  
 		  g.setTransform(transform);
